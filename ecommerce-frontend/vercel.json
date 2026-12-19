@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://ecommerce-project-production-e2db.up.railway.app/api/$1"
+    }
+  ]
+}

@@ -1,0 +1,632 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+
+:root {
+  font-family: 'DM Sans', sans-serif;
+  color: #292522;
+  background: #fff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body {
+  background: #fff;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* NAVBAR */
+
+.store-navbar {
+  background: #fff !important;
+  color: #25211f !important;
+  border-bottom: 1px solid #e9e5e0;
+}
+
+.announcement {
+  height: 27px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #282421;
+  color: #fff;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  font-weight: 600;
+}
+
+.store-toolbar {
+  min-height: 66px !important;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 3.2% !important;
+}
+
+.desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+}
+
+.desktop-nav .MuiButton-root,
+.nav-actions .MuiButton-root {
+  color: #282421;
+  font-size: 10px;
+  letter-spacing: 1px;
+  font-weight: 600;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.store-wordmark {
+  font-family: 'Playfair Display', serif !important;
+  font-size: 29px !important;
+  letter-spacing: 3px !important;
+  font-weight: 600 !important;
+  color: #292522 !important;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex: 1;
+}
+
+.nav-actions .MuiIconButton-root {
+  color: #292522;
+}
+
+.nav-search {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #aaa29a;
+  width: 145px;
+}
+
+.nav-search .MuiInputBase-root {
+  font-size: 12px;
+  width: 100%;
+}
+
+.nav-search .MuiIconButton-root {
+  padding: 4px;
+}
+
+.mobile-menu {
+  display: none !important;
+  color: #292522 !important;
+}
+
+/* STORE */
+
+.store-page {
+  background: #fff;
+  color: #292522;
+  min-height: 100vh;
+}
+
+.store-intro {
+  background: #f3efeb;
+  padding: 42px 0 38px;
+  text-align: center;
+}
+
+.eyebrow {
+  font-size: 9px !important;
+  letter-spacing: 2px !important;
+  font-weight: 700 !important;
+  color: #8b7770 !important;
+}
+
+.store-title {
+  font-family: 'Playfair Display', serif !important;
+  font-size: clamp(35px, 5vw, 58px) !important;
+  line-height: 1.12 !important;
+  margin: 8px 0 !important;
+  color: #292522;
+}
+
+.store-subtitle {
+  font-size: 13px !important;
+  color: #756c66;
+  letter-spacing: .2px;
+}
+
+.catalog-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.catalog-title {
+  font-family: 'Playfair Display', serif !important;
+  font-size: 34px !important;
+  margin-top: 5px !important;
+}
+
+.catalog-count {
+  color: #89817b;
+  font-size: 11px !important;
+  margin-top: 3px !important;
+}
+
+.clear-filters {
+  color: #5f554f !important;
+  text-transform: none !important;
+  text-decoration: underline !important;
+  font-size: 11px !important;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-top: 1px solid #e8e2dc;
+  border-bottom: 1px solid #e8e2dc;
+  padding: 14px 0;
+  margin-bottom: 24px;
+}
+
+.store-select {
+  min-width: 180px;
+  background: #fff;
+  font-size: 12px !important;
+}
+
+.store-price {
+  width: 145px;
+}
+
+.store-price .MuiInputBase-root {
+  font-size: 12px;
+}
+
+.stock-filter {
+  margin-left: auto !important;
+  color: #5e554f;
+}
+
+.stock-filter .MuiFormControlLabel-label {
+  font-size: 11px;
+}
+
+/* PRODUCT CARDS */
+
+.product-card {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  background: transparent !important;
+}
+
+/* PRODUCT IMAGE */
+
+.product-image-wrap {
+  position: relative;
+  overflow: hidden;
+  background: #f1eeea;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  cursor: pointer;
+}
+
+.product-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  object-position: center center;
+  transition: opacity .25s ease;
+}
+
+/* Görseli hover sırasında yakınlaştırma; kırpılmayı önler */
+.product-card:hover .product-image {
+  transform: none;
+}
+
+.favorite-button {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  color: #302a27 !important;
+  background: rgba(255,255,255,.75) !important;
+  width: 33px;
+  height: 33px;
+}
+
+.quick-add {
+  position: absolute !important;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  width: calc(100% - 20px);
+  border-radius: 0 !important;
+  background: rgba(255,255,255,.94) !important;
+  color: #282421 !important;
+  font-size: 10px !important;
+  letter-spacing: 1.2px !important;
+  font-weight: 700 !important;
+  padding: 12px !important;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: all .2s ease !important;
+}
+
+.product-card:hover .quick-add {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.quick-add.Mui-disabled {
+  opacity: .75 !important;
+  color: #817973 !important;
+}
+
+.sold-out-chip {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  border-radius: 0 !important;
+  background: #fff !important;
+  color: #292522 !important;
+  font-size: 9px !important;
+}
+
+.admin-product-actions {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: flex;
+  background: #fff;
+}
+
+.admin-product-actions .MuiIconButton-root {
+  color: #292522;
+}
+
+/* PRODUCT INFO */
+
+.product-info {
+  padding: 12px 1px 4px;
+}
+
+.product-name-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.product-name {
+  cursor: pointer;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+  font-weight: 600 !important;
+}
+
+.product-price {
+  white-space: nowrap;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+.product-description {
+  color: #8a817b;
+  font-size: 10px !important;
+  line-height: 1.45 !important;
+  margin-top: 4px !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.product-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 9px;
+  min-height: 16px;
+}
+
+.product-swatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.product-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.06);
+}
+
+.more-colors,
+.stock-label {
+  color: #8a817b;
+  font-size: 10px !important;
+}
+
+.cart-message {
+  color: #6f8270;
+  font-size: 10px !important;
+  margin-top: 5px !important;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 80px 20px;
+  color: #756c66;
+}
+
+.empty-state h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px;
+  color: #292522;
+}
+
+.empty-state .MuiButton-root {
+  margin-top: 14px;
+  background: #292522;
+  color: #fff;
+  border-radius: 0;
+  padding: 10px 24px;
+}
+
+.store-pagination {
+  display: flex;
+  justify-content: center;
+  margin: 38px 0 10px;
+}
+
+.store-pagination .MuiPaginationItem-root {
+  color: #292522;
+}
+
+/* PRODUCT GRID */
+
+.store-page .MuiGrid-container {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 28px 18px !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+.store-page .MuiGrid-container > .MuiGrid-item {
+  width: auto !important;
+  max-width: none !important;
+  padding: 0 !important;
+  min-width: 0 !important;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 900px) {
+  .desktop-nav {
+    display: none;
+  }
+
+  .mobile-menu {
+    display: inline-flex !important;
+  }
+
+  .store-wordmark {
+    font-size: 25px !important;
+  }
+
+  .nav-search {
+    width: 110px;
+  }
+
+  .store-page .MuiGrid-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .announcement {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+
+  .store-toolbar {
+    min-height: 58px !important;
+    padding: 0 12px !important;
+    gap: 4px;
+  }
+
+  .store-wordmark {
+    font-size: 22px !important;
+    letter-spacing: 2px !important;
+  }
+
+  .nav-search {
+    width: 32px;
+    border: 0;
+  }
+
+  .nav-search .MuiTextField-root {
+    display: none;
+  }
+
+  .nav-actions {
+    flex: 0;
+    gap: 0;
+  }
+
+  .nav-actions .MuiButton-root {
+    font-size: 9px;
+    padding: 5px;
+  }
+
+  .store-intro {
+    padding: 32px 0 28px;
+  }
+
+  .store-subtitle {
+    font-size: 11px !important;
+  }
+
+  .catalog-title {
+    font-size: 28px !important;
+  }
+
+  .filter-bar {
+    gap: 8px;
+  }
+
+  .store-select {
+    width: 100%;
+  }
+
+  .store-price {
+    width: calc(50% - 4px);
+  }
+
+  .stock-filter {
+    margin-left: 0 !important;
+  }
+
+  .quick-add {
+    opacity: 1;
+    transform: none;
+    font-size: 9px !important;
+    padding: 9px !important;
+  }
+
+  .product-name {
+    font-size: 11px !important;
+  }
+
+  .product-price {
+    font-size: 11px !important;
+  }
+
+  .product-description {
+    display: none;
+  }
+
+  .store-page .MuiGrid-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 20px 10px !important;
+  }
+}
+
+
+/* =====================================
+   FULL WIDTH PRODUCT COLLECTION
+===================================== */
+
+/* Ürün listeleme sayfasının ana alanı */
+.store-page > .MuiContainer-root {
+  width: 100% !important;
+  max-width: none !important;
+  padding-left: 2.5% !important;
+  padding-right: 2.5% !important;
+}
+
+/* Ürün kartları arasındaki boşluk */
+.store-page .MuiGrid-container {
+  gap: 24px 14px !important;
+}
+
+/* Ürün kartlarının bulunduğu sütunlar */
+.store-page .MuiGrid-container > .MuiGrid-item {
+  min-width: 0 !important;
+}
+
+/* Mobil görünüm */
+@media (max-width: 600px) {
+  .store-page > .MuiContainer-root {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .store-page .MuiGrid-container {
+    gap: 18px 9px !important;
+  }
+}
+
+
+/* THRIVA MEGA MENU */
+
+.mega-menu-paper {
+  background: #fff !important;
+}
+
+.mega-menu-content {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 45px;
+  padding: 35px 4%;
+  min-height: 300px;
+}
+
+.mega-menu-column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.mega-menu-column h3 {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  margin: 0 0 8px;
+  color: #292522;
+}
+
+.mega-menu-column button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #5e5751;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: color .2s ease;
+}
+
+.mega-menu-column button:hover {
+  color: #b58e91;
+}
+
+@media (max-width: 900px) {
+  .mega-menu-content {
+    grid-template-columns: repeat(2, 1fr);
+    padding: 25px;
+    gap: 30px;
+  }
+}
