@@ -54,58 +54,114 @@ public class ReviewController {
 
     // Giriş yapan kullanıcı yorum oluşturur.
     @PostMapping("/product/{productId}")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ReviewResponse> createReview(
             @PathVariable Long productId,
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody ReviewRequest request) {
 
         User user = userRepo.findByUsername(userDetails.getUsername())
-                .orElseThrow(() ->
-                        new UserNotFoundException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
 
         Review review = reviewService.createReview(
                 productId,
                 user.getId(),
                 request.rating(),
                 request.title(),
-                request.comment()
-        );
+                request.comment());
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(toResponse(review));
     }
 
+    // Kullanıcı kendi yorumunu düzenler.
+    @PutMapping("/{reviewId}")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ReviewResponse> updateReview(
+            @PathVariable Long reviewId,
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody ReviewRequest request) {
+
+        User user = userRepo.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+
+        Review review = reviewService.updateReview(
+                reviewId,
+                user.getId(),
+                request.rating(),
+                request.title(),
+                request.comment());
+
+        return ResponseEntity.ok(toResponse(review));
+    }
+
+    // Kullanıcı kendi yorumunu siler.
+    @DeleteMapping("/{reviewId}")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<Void> deleteReview(
+            @PathVariable Long reviewId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User user = userRepo.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+
+        reviewService.deleteReview(reviewId, user.getId());
+
+        return ResponseEntity.noContent().build();
+    }
+
+    // Admin tüm yorumları görüntüler.
+    @GetMapping("/admin")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<ReviewResponse>> getAllReviewsForAdmin() {
+
+        List<ReviewResponse> reviews = reviewService
+                .getAllReviewsForAdmin()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(reviews);
+    }
+
+    // Admin herhangi bir müşterinin yorumunu silebilir.
+    @DeleteMapping("/admin/{reviewId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteReviewAsAdmin(
+            @PathVariable Long reviewId) {
+
+        reviewService.deleteReviewAsAdmin(reviewId);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    // Review entity verisini frontend DTO'suna dönüştürür.
     private ReviewResponse toResponse(Review review) {
         return new ReviewResponse(
                 review.getId(),
                 review.getUser().getUsername(),
+                review.getProduct().getName(),
                 review.getRating(),
                 review.getTitle(),
                 review.getComment(),
-                review.getCreatedAt()
-        );
+                review.getCreatedAt());
     }
 
     public record ReviewRequest(
-            @NotNull
-            @Min(1)
-            @Max(5)
-            Integer rating,
+            @NotNull @Min(1) @Max(5) Integer rating,
 
-            @NotBlank
-            String title,
+            @NotBlank String title,
 
-            @NotBlank
-            String comment
-    ) {}
+            @NotBlank String comment) {
+    }
 
     public record ReviewResponse(
             Long id,
             String username,
+            String productName,
             Integer rating,
             String title,
             String comment,
-            LocalDateTime createdAt
-    ) {}
+            LocalDateTime createdAt) {
+    }
 }

@@ -2,7 +2,6 @@ package com.ranjith.ecommerce.service;
 
 import com.ranjith.ecommerce.entity.*;
 import com.ranjith.ecommerce.enums.OrderStatus;
-import com.ranjith.ecommerce.enums.ReturnRequestStatus;
 import com.ranjith.ecommerce.repository.*;
 
 import org.springframework.stereotype.Service;
@@ -55,6 +54,12 @@ public class ReviewService {
         }
     }
 
+    // Admin tüm yorumları görüntüler.
+    @Transactional(readOnly = true)
+    public List<Review> getAllReviewsForAdmin() {
+        return reviewRepo.findAllByOrderByCreatedAtDesc();
+    }
+
     @Transactional
     public Review createReview(
             Long productId,
@@ -75,12 +80,10 @@ public class ReviewService {
         }
 
         Product product = productRepo.findById(productId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Product not found."));
+                .orElseThrow(() -> new IllegalArgumentException("Product not found."));
 
         User user = userRepo.findById(userId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("User not found."));
+                .orElseThrow(() -> new IllegalArgumentException("User not found."));
 
         if (reviewRepo.existsByUserIdAndProductId(userId, productId)) {
             throw new IllegalArgumentException(
@@ -93,11 +96,11 @@ public class ReviewService {
         boolean eligible = orders.stream()
                 .flatMap(order -> order.getOrderItems().stream())
                 .filter(item -> item.getProduct().getId().equals(productId))
-                .anyMatch(item -> !hasCompletedReturn(item));
+                .anyMatch(this::isEligibleForReview);
 
         if (!eligible) {
             throw new IllegalArgumentException(
-                    "You can only review delivered products that have not been returned.");
+                    "You can only review delivered products that have not been returned or are not currently being returned.");
         }
 
         Review review = new Review();
@@ -110,11 +113,75 @@ public class ReviewService {
         return reviewRepo.save(review);
     }
 
-    private boolean hasCompletedReturn(OrderItem orderItem) {
+    // Kullanıcının kendi yorumunu düzenlemesi.
+    @Transactional
+    public Review updateReview(
+            Long reviewId,
+            Long userId,
+            Integer rating,
+            String title,
+            String comment) {
 
-        return returnItemRepo.existsByOrderItem_IdAndReturnRequest_Status(
-                orderItem.getId(),
-                ReturnRequestStatus.COMPLETED
-        );
+        if (rating == null || rating < 1 || rating > 5) {
+            throw new IllegalArgumentException(
+                    "Rating must be between 1 and 5.");
+        }
+
+        if (title == null || title.isBlank()
+                || comment == null || comment.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Title and comment are required.");
+        }
+
+        Review review = reviewRepo.findByIdAndUserId(reviewId, userId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Review not found or you are not allowed to edit it."));
+
+        review.setRating(rating);
+        review.setTitle(title.trim());
+        review.setComment(comment.trim());
+
+        return reviewRepo.save(review);
+    }
+
+    // Kullanıcının kendi yorumunu silmesi.
+    @Transactional
+    public void deleteReview(Long reviewId, Long userId) {
+
+        Review review = reviewRepo.findByIdAndUserId(reviewId, userId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Review not found or you are not allowed to delete it."));
+
+        reviewRepo.delete(review);
+    }
+
+    // Admin herhangi bir müşterinin yorumunu silebilir.
+    @Transactional
+    public void deleteReviewAsAdmin(Long reviewId) {
+
+        Review review = reviewRepo.findById(reviewId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Review not found."));
+
+        reviewRepo.delete(review);
+    }
+
+    private boolean isEligibleForReview(OrderItem orderItem) {
+
+        // Devam eden iade talebi varsa yorum yazılamaz.
+        if (returnItemRepo.hasActiveReturn(orderItem.getId())) {
+            return false;
+        }
+
+        // Tamamlanmış iadelerde iade edilen toplam adet.
+        Long returnedQuantity = returnItemRepo.getTotalCompletedReturnQuantity(
+                orderItem.getId());
+
+        if (returnedQuantity == null) {
+            returnedQuantity = 0L;
+        }
+
+        // İade edilmeyen en az bir adet kalmış olmalı.
+        return returnedQuantity < orderItem.getQuantity();
     }
 }

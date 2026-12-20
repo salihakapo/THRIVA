@@ -348,8 +348,43 @@ const Navbar = () => {
                     >
                       Manage orders
                     </MenuItem>
+                    <MenuItem
+                      sx={{
+                        fontSize: "12px",
+                        fontWeight: 500,
+                        letterSpacing: "0.8px",
+                        color: "#39332F",
+                        minHeight: "42px",
+                        padding: "10px 18px",
+                      }}
+                      onClick={() => {
+                        navigate("/admin/reviews");
+                        setAdminAnchor(null);
+                      }}
+                    >
+                      Review management
+                    </MenuItem>
+
+                    <MenuItem
+                      sx={{
+                        fontSize: "12px",
+                        fontWeight: 500,
+                        letterSpacing: "0.8px",
+                        color: "#39332F",
+                        minHeight: "42px",
+                        padding: "10px 18px",
+                      }}
+                      onClick={() => {
+                        navigate("/admin/questions");
+                        setAdminAnchor(null);
+                      }}
+                    >
+                      Product questions
+                    </MenuItem>
+
                   </Menu>
                 </>
+
               ) : (
                 <IconButton
                   onClick={() => navigate("/carts")}

@@ -54,6 +54,8 @@ import com.ranjith.ecommerce.repository.ReturnRequestRepo;
 import com.ranjith.ecommerce.repository.ReturnItemRepo;
 import com.ranjith.ecommerce.entity.Payment;
 import com.ranjith.ecommerce.repository.PaymentRepo;
+import com.ranjith.ecommerce.entity.ProductVariant;
+import com.ranjith.ecommerce.repository.ProductVariantRepo;
 
 @Service
 public class OrderService {
@@ -91,6 +93,9 @@ public class OrderService {
         @Autowired
         private ReturnItemRepo returnItemRepo;
 
+        @Autowired
+        private ProductVariantRepo productVariantRepo;
+
         @Transactional
         public OrderDetailDTO placeOrder(User user, OrderRequestDTO orderRequest) {
 
@@ -121,13 +126,42 @@ public class OrderService {
                                                 "Product is no longer available: " + product.getName());
                         }
 
-                        if (cartItem.getQuantity() > product.getStock()) {
-                                throw new InsufficientStockException(
-                                                "Insufficient stock for product: " + product.getName());
-                        }
+                        // Seçilen renk ve bedenin stok miktarını kontrol et
+                        List<ProductVariant> variants = productVariantRepo.findByProductId(product.getId());
 
-                        product.setStock(product.getStock() - cartItem.getQuantity());
-                        productRepo.save(product);
+                        if (variants.isEmpty()) {
+
+                                // Eski varyantsız ürünler için mevcut stok kontrolü
+                                if (cartItem.getQuantity() > product.getStock()) {
+                                        throw new InsufficientStockException(
+                                                        "Insufficient stock for product: " + product.getName());
+                                }
+
+                                product.setStock(product.getStock() - cartItem.getQuantity());
+                                productRepo.save(product);
+
+                        } else {
+
+                                ProductVariant variant = productVariantRepo
+                                                .findByProductIdAndColorAndSize(
+                                                                product.getId(),
+                                                                cartItem.getSelectedColor(),
+                                                                cartItem.getSelectedSize())
+                                                .orElseThrow(() -> new InsufficientStockException(
+                                                                "Selected color and size are not available"));
+
+                                if (cartItem.getQuantity() > variant.getStock()) {
+                                        throw new InsufficientStockException(
+                                                        "Insufficient stock for selected variant: "
+                                                                        + cartItem.getSelectedColor() + " / "
+                                                                        + cartItem.getSelectedSize());
+                                }
+
+                                variant.setStock(variant.getStock() - cartItem.getQuantity());
+                                productVariantRepo.save(variant);
+
+                                updateProductTotalStock(product);
+                        }
 
                         OrderItem orderItem = new OrderItem();
                         orderItem.setOrder(order);
@@ -480,14 +514,16 @@ public class OrderService {
                 returnItem.setRestockable(dto.getRestockable());
                 returnItem.setInspectedAt(LocalDateTime.now());
 
-                // Ürün yeniden satılabilecek durumdaysa stoğa ekle.
+                // Ürün yeniden satılabilecek durumdaysa seçilen varyantın stoğuna ekle.
                 if (Boolean.TRUE.equals(dto.getRestockable())) {
-                        Product product = returnItem.getOrderItem().getProduct();
 
-                        product.setStock(product.getStock()
-                                        + returnItem.getRequestedQuantity());
+                        OrderItem orderItem = returnItem.getOrderItem();
 
-                        productRepo.save(product);
+                        restoreVariantStock(
+                                        orderItem.getProduct(),
+                                        orderItem.getSelectedColor(),
+                                        orderItem.getSelectedSize(),
+                                        returnItem.getRequestedQuantity());
                 }
 
                 returnItemRepo.save(returnItem);
@@ -691,14 +727,83 @@ public class OrderService {
                 return mapToUserSummaryDto(orderRepo.save(order));
         }
 
+        // Ürünün toplam stoğunu varyant stoklarına göre güncelle
+        private void updateProductTotalStock(Product product) {
+
+                List<ProductVariant> variants = productVariantRepo.findByProductId(product.getId());
+
+                if (!variants.isEmpty()) {
+                        int totalStock = variants.stream()
+                                        .mapToInt(ProductVariant::getStock)
+                                        .sum();
+
+                        product.setStock(totalStock);
+                        productRepo.save(product);
+                }
+        }
+
+        // Sipariş kaleminin seçilen varyantını bul
+        private ProductVariant findOrderVariant(OrderItem item) {
+
+                return productVariantRepo
+                                .findByProductIdAndColorAndSize(
+                                                item.getProduct().getId(),
+                                                item.getSelectedColor(),
+                                                item.getSelectedSize())
+                                .orElse(null);
+        }
+
+        // İade edilen ürünün stoğunu doğru renk ve bedene geri ekle
+        private void restoreVariantStock(
+                        Product product,
+                        String color,
+                        String size,
+                        int quantity) {
+
+                ProductVariant variant = productVariantRepo
+                                .findByProductIdAndColorAndSize(
+                                                product.getId(),
+                                                color,
+                                                size)
+                                .orElse(null);
+
+                if (variant != null) {
+
+                        variant.setStock(variant.getStock() + quantity);
+                        productVariantRepo.save(variant);
+
+                        updateProductTotalStock(product);
+
+                } else {
+
+                        // Eski varyantsız ürünler için mevcut stok sistemini koru
+                        product.setStock(product.getStock() + quantity);
+                        productRepo.save(product);
+                }
+        }
+
         private void restoreStock(Order order) {
 
                 for (OrderItem item : order.getOrderItems()) {
 
                         Product product = item.getProduct();
 
-                        product.setStock(product.getStock() + item.getQuantity());
-                        productRepo.save(product);
+                        // Siparişin seçilen renk ve beden varyantını bul
+                        ProductVariant variant = findOrderVariant(item);
+
+                        if (variant != null) {
+
+                                variant.setStock(variant.getStock() + item.getQuantity());
+                                productVariantRepo.save(variant);
+
+                                updateProductTotalStock(product);
+
+                        } else {
+
+                                // Eski siparişler için mevcut stok sistemini koru
+                                product.setStock(product.getStock() + item.getQuantity());
+                                productRepo.save(product);
+                        }
                 }
         }
 
@@ -882,9 +987,9 @@ public class OrderService {
                 dto.setTotalAmount(order.getTotalAmount());
                 dto.setShippingFee(order.getShippingFee());
                 dto.setRefundedAmount(
-                        paymentRepo.findByOrder(order)
-                                .map(Payment::getRefundedAmount)
-                                .orElse(BigDecimal.ZERO));
+                                paymentRepo.findByOrder(order)
+                                                .map(Payment::getRefundedAmount)
+                                                .orElse(BigDecimal.ZERO));
                 dto.setStatus(order.getStatus());
                 dto.setTotalItems(totalItems);
 

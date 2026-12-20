@@ -1,4 +1,3 @@
-
 import api from "./axios";
 
 // ============= AUTH SERVICES =============
@@ -203,6 +202,7 @@ export const activityService = {
     api.get("/activities"),
 };
 
+
 // ============= REVIEW SERVICES =============
 export const reviewService = {
   // Ürünün yorumlarını getirir.
@@ -214,4 +214,51 @@ export const reviewService = {
   // Giriş yapan kullanıcının yorumunu oluşturur.
   createReview: (productId, reviewData) =>
     api.post(`/reviews/product/${productId}`, reviewData),
+
+  // Yorum düzenleme
+  updateReview: (reviewId, reviewData) =>
+    api.put(`/reviews/${reviewId}`, reviewData),
+
+  // Yorum silme
+  deleteReview: (reviewId) =>
+    api.delete(`/reviews/${reviewId}`),
+
+  // Admin: Bütün yorumları listeler.
+  getAllReviewsForAdmin: () =>
+    api.get("/reviews/admin"),
+
+  // Admin: Herhangi bir yorumu siler.
+  deleteReviewAsAdmin: (reviewId) =>
+    api.delete(`/reviews/admin/${reviewId}`),
+};
+
+
+// ============= PRODUCT QUESTION SERVICES =============
+export const productQuestionService = {
+  // Ürüne ait soruları getirir.
+  getProductQuestions: (productId) =>
+    api.get(`/questions/product/${productId}`),
+
+  // Giriş yapan kullanıcı ürün hakkında soru sorar.
+  createQuestion: (productId, question) =>
+    api.post("/questions", {
+      productId,
+      question,
+    }),
+
+  // Admin: Bütün ürün sorularını getirir.
+  getAllQuestionsForAdmin: () =>
+    api.get("/questions/admin"),
+
+  // Admin: Ürün sorusunu cevaplar.
+  answerQuestion: (questionId, answer) =>
+    api.put(
+      `/questions/admin/${questionId}/answer`,
+      answer,
+      {
+        headers: {
+          "Content-Type": "text/plain",
+        },
+      }
+    ),
 };

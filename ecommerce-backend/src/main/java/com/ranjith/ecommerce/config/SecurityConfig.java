@@ -71,8 +71,20 @@ public class SecurityConfig {
                         // Yorumları herkes görebilir.
                         .requestMatchers(HttpMethod.GET, "/api/reviews/product/**").permitAll()
 
-                        // Yorum yazmak için giriş zorunludur.
-                        .requestMatchers(HttpMethod.POST, "/api/reviews/product/**").hasAnyRole("USER", "ADMIN")
+                        // Yorum yazmak için USER rolü zorunludur.
+                        .requestMatchers(HttpMethod.POST, "/api/reviews/product/**").hasRole("USER")
+
+                        // Ürün sorularını herkes görüntüleyebilir.
+                        .requestMatchers(HttpMethod.GET, "/api/questions/product/**").permitAll()
+
+                        // Kullanıcılar ve adminler ürün hakkında soru sorabilir.
+                        .requestMatchers(HttpMethod.POST, "/api/questions").hasAnyRole("USER", "ADMIN")
+
+                        // Soru listesini yalnızca admin görüntüleyebilir.
+                        .requestMatchers(HttpMethod.GET, "/api/questions/admin").hasRole("ADMIN")
+
+                        // Soruları yalnızca admin cevaplayabilir.
+                        .requestMatchers(HttpMethod.PUT, "/api/questions/admin/**").hasRole("ADMIN")
 
                         .anyRequest().authenticated())
 

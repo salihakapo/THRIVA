@@ -2,7 +2,10 @@ package com.ranjith.ecommerce.entity;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.ArrayList;
 
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -73,4 +76,7 @@ public class Product {
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "product_activities", joinColumns = @JoinColumn(name = "product_id"), inverseJoinColumns = @JoinColumn(name = "activity_id"))
     private Set<Activity> activities;
+
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ProductVariant> variants = new ArrayList<>();
 }

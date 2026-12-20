@@ -1,4 +1,3 @@
-
 import {
   Box,
   Container,
@@ -14,6 +13,7 @@ import {
 } from "@mui/material";
 
 import { useEffect, useMemo, useState } from "react";
+
 import {
   productService,
   cartService,
@@ -72,15 +72,26 @@ const Products = () => {
   // Ürünleri getir
   const fetchProducts = async () => {
     try {
+      // Best Sellers ürünlerini backend sıralamasıyla getir
+      if (group === "bestsellers") {
+        const res = await productService.getBestSellers(20);
+
+        setProducts(Array.isArray(res.data) ? res.data : []);
+        setTotalPages(1);
+
+        return;
+      }
+
+      // Diğer ürün listeleri için filtreleri hazırla
       const filters = {
+        categoryId: categoryParam || categoryId || undefined,
         name: search || undefined,
         minPrice: minPrice !== "" ? Number(minPrice) : undefined,
         maxPrice: maxPrice !== "" ? Number(maxPrice) : undefined,
         inStock: inStock ? true : undefined,
       };
 
-      // Grup filtrelerini frontend tarafında uygulayacağımız
-      // için ürünleri tek seferde alıyoruz.
+      // Normal ürün listesini getir
       const res = await productService.getAllProducts(
         0,
         1000,
@@ -92,9 +103,13 @@ const Products = () => {
       setProducts(
         Array.isArray(data) ? data : data?.content || []
       );
+
+      setTotalPages(data?.totalPages || 1);
+
     } catch (error) {
-      console.error("Products could not be loaded:", error);
+      console.error("Ürünler yüklenirken hata oluştu:", error);
       setProducts([]);
+      setTotalPages(1);
     }
   };
 
@@ -131,7 +146,14 @@ const Products = () => {
     fetchCarts();
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, minPrice, maxPrice, inStock]);
+  }, [
+    group,
+    search,
+    categoryParam,
+    minPrice,
+    maxPrice,
+    inStock,
+  ]);
 
   // URL'deki grup veya kategori değiştiğinde ilk sayfaya dön
   useEffect(() => {
@@ -143,22 +165,26 @@ const Products = () => {
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
+    // Üst giyim ürünlerini filtrele
     if (group === "tops") {
       result = result.filter((product) =>
         TOP_CATEGORY_IDS.includes(Number(product.categoryId))
       );
     }
 
+    // Alt giyim ürünlerini filtrele
     if (group === "bottoms") {
       result = result.filter((product) =>
         BOTTOM_CATEGORY_IDS.includes(Number(product.categoryId))
       );
     }
 
+    // Yeni gelen ürünleri ID'ye göre sırala
     if (group === "new") {
       result.sort((a, b) => Number(b.id) - Number(a.id));
     }
 
+    // Kategori filtresi
     if (categoryId) {
       result = result.filter(
         (product) =>
@@ -166,6 +192,7 @@ const Products = () => {
       );
     }
 
+    // Aktivite filtresi
     if (activityId) {
       result = result.filter((product) =>
         (product.activityIds || []).some(
@@ -174,6 +201,7 @@ const Products = () => {
       );
     }
 
+    // Renk filtresi
     if (selectedColor) {
       result = result.filter((product) =>
         (product.colors || []).some(
@@ -183,53 +211,89 @@ const Products = () => {
       );
     }
 
-    return result;
-  }, [products, group, categoryId, selectedColor, activityId]);
-
-  // Yerel sayfalama
-
-  // Önce ürünleri renklere göre ayrı kartlara dönüştür
-  const allDisplayProducts = filteredProducts.flatMap((product) => {
-    const colors = product.colors || [];
-
-    // Renk sayfasından geldiyse yalnızca seçilen rengi göster
-    if (selectedColor) {
-      const matchingColor = colors.find(
-        (color) =>
-          color.toLowerCase() === selectedColor.toLowerCase()
+    // Minimum fiyat filtresi
+    if (minPrice !== "") {
+      result = result.filter(
+        (product) => Number(product.price) >= Number(minPrice)
       );
-
-      return matchingColor
-        ? [{ ...product, displayColor: matchingColor }]
-        : [];
     }
 
-    // Rengi olmayan ürünleri tek kart olarak göster
-    if (colors.length === 0) {
-      return [{ ...product, displayColor: null }];
+    // Maksimum fiyat filtresi
+    if (maxPrice !== "") {
+      result = result.filter(
+        (product) => Number(product.price) <= Number(maxPrice)
+      );
     }
 
-    // Her rengi ayrı ürün kartı olarak göster
-    return colors.map((color) => ({
-      ...product,
-      displayColor: color,
-    }));
-  });
+    // Stok filtresi
+    if (inStock) {
+      result = result.filter(
+        (product) => Number(product.stock) > 0
+      );
+    }
 
-  // Sayfalama artık renk kartlarının toplam sayısına göre
+    return result;
+  }, [
+    products,
+    group,
+    categoryId,
+    selectedColor,
+    activityId,
+    minPrice,
+    maxPrice,
+    inStock,
+  ]);
+
+  // Best Sellers ürünlerini renklerine göre çoğaltma
+  // Diğer ürün listelerinde mevcut renk kartı sistemi korunur
+  const allDisplayProducts =
+    group === "bestsellers"
+      ? filteredProducts.map((product) => ({
+          ...product,
+          displayColor: null,
+        }))
+      : filteredProducts.flatMap((product) => {
+          const colors = product.colors || [];
+
+          // Renk sayfasından geldiyse yalnızca seçilen rengi göster
+          if (selectedColor) {
+            const matchingColor = colors.find(
+              (color) =>
+                color.toLowerCase() === selectedColor.toLowerCase()
+            );
+
+            return matchingColor
+              ? [{ ...product, displayColor: matchingColor }]
+              : [];
+          }
+
+          // Rengi olmayan ürünleri tek kart olarak göster
+          if (colors.length === 0) {
+            return [{ ...product, displayColor: null }];
+          }
+
+          // Her rengi ayrı ürün kartı olarak göster
+          return colors.map((color) => ({
+            ...product,
+            displayColor: color,
+          }));
+        });
+
+  // Toplam ürün sayfasını hesapla
   const totalProductPages = Math.ceil(
     allDisplayProducts.length / PAGE_SIZE
   );
 
-  // Her sayfada 20 kart göster
+  // Mevcut sayfada gösterilecek ürünleri belirle
   const displayProducts = allDisplayProducts.slice(
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE
   );
 
-
-  // Başlık
+  // Sayfa başlığını belirle
   const getHeading = () => {
+    if (group === "bestsellers") return "Best Sellers";
+
     if (selectedColor) {
       return `${selectedColor} Collection`;
     }
@@ -258,7 +322,7 @@ const Products = () => {
   return (
     <Box className="store-page">
 
-      {/* STORE INTRO */}
+      {/* MAĞAZA GİRİŞ ALANI */}
       <Box className="store-intro">
         <Container maxWidth="xl">
           <Typography className="eyebrow">
@@ -280,7 +344,7 @@ const Products = () => {
 
       <Container maxWidth="xl" sx={{ py: { xs: 3, md: 5 } }}>
 
-        {/* CATALOG HEADING */}
+        {/* ÜRÜN LİSTESİ BAŞLIĞI */}
         <Box className="catalog-heading">
           <Box>
             <Typography className="eyebrow">
@@ -307,7 +371,7 @@ const Products = () => {
           </Button>
         </Box>
 
-        {/* FILTER BAR */}
+        {/* FİLTRE ALANI */}
         <Box className="filter-bar">
 
           <Select
@@ -374,7 +438,7 @@ const Products = () => {
 
         </Box>
 
-        {/* PRODUCT GRID */}
+        {/* ÜRÜN KARTLARI */}
         {displayProducts.length === 0 ? (
 
           <Box className="empty-state">
@@ -398,14 +462,9 @@ const Products = () => {
             spacing={{ xs: 2, md: 3 }}
           >
             {displayProducts.map((product) => (
-
               <Grid
-                item
-                xs={6}
-                sm={6}
-                md={4}
-                lg={3}
                 key={`${product.id}-${product.displayColor || "default"}`}
+                size={{ xs: 6, sm: 6, md: 4, lg: 3 }}
               >
                 <ProductCard
                   product={product}
@@ -415,13 +474,12 @@ const Products = () => {
                   refreshProducts={fetchProducts}
                 />
               </Grid>
-
             ))}
           </Grid>
 
         )}
 
-        {/* PAGINATION */}
+        {/* SAYFALAMA */}
         {totalProductPages > 1 && (
           <Pagination
             count={totalProductPages}

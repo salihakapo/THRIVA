@@ -1,3 +1,4 @@
+
 package com.ranjith.ecommerce.service;
 
 import java.util.List;
@@ -10,11 +11,13 @@ import com.ranjith.ecommerce.dto.CartItemResponseDTO;
 import com.ranjith.ecommerce.entity.Cart;
 import com.ranjith.ecommerce.entity.CartItem;
 import com.ranjith.ecommerce.entity.Product;
+import com.ranjith.ecommerce.entity.ProductVariant;
 import com.ranjith.ecommerce.exception.CartItemNotFoundException;
 import com.ranjith.ecommerce.exception.InsufficientStockException;
 import com.ranjith.ecommerce.exception.ProductNotFoundException;
 import com.ranjith.ecommerce.repository.CartItemRepo;
 import com.ranjith.ecommerce.repository.ProductRepo;
+import com.ranjith.ecommerce.repository.ProductVariantRepo;
 
 @Service
 public class CartItemService {
@@ -26,7 +29,31 @@ public class CartItemService {
     private ProductRepo productRepo;
 
     @Autowired
+    private ProductVariantRepo productVariantRepo;
+
+    @Autowired
     private CartService cartService;
+
+    // Seçilen renk ve bedene ait stok miktarını getir
+    private int getVariantStock(Product product, String color, String size) {
+
+        List<ProductVariant> variants =
+                productVariantRepo.findByProductId(product.getId());
+
+        // Eski ürünlerde varyant yoksa mevcut ürün stoğunu kullan
+        if (variants.isEmpty()) {
+            return product.getStock();
+        }
+
+        return productVariantRepo
+                .findByProductIdAndColorAndSize(
+                        product.getId(),
+                        color,
+                        size
+                )
+                .map(ProductVariant::getStock)
+                .orElse(0);
+    }
 
     @Transactional
     public CartItemResponseDTO addToCart(
@@ -63,9 +90,16 @@ public class CartItemService {
         int existingQty = cartItem != null ? cartItem.getQuantity() : 0;
         int totalQty = existingQty + quantity;
 
-        if (totalQty > product.getStock()) {
+        // Seçilen varyantın stok kontrolü
+        int availableStock = getVariantStock(
+                product,
+                selectedColor,
+                selectedSize
+        );
+
+        if (totalQty > availableStock) {
             throw new InsufficientStockException(
-                    "Only " + product.getStock() + " is available in stock");
+                    "Only " + availableStock + " is available in stock for this variant");
         }
 
         if (cartItem == null) {
@@ -107,9 +141,16 @@ public class CartItemService {
 
         Product product = cartItem.getProduct();
 
-        if (quantity > product.getStock()) {
+        // Güncellenen adet için seçilen varyantın stok kontrolü
+        int availableStock = getVariantStock(
+                product,
+                cartItem.getSelectedColor(),
+                cartItem.getSelectedSize()
+        );
+
+        if (quantity > availableStock) {
             throw new InsufficientStockException(
-                    "Only " + product.getStock() + " is available in stock");
+                    "Only " + availableStock + " is available in stock for this variant");
         }
 
         cartItem.setQuantity(quantity);
@@ -143,7 +184,16 @@ public class CartItemService {
         dto.setProductId(product.getId());
         dto.setImageUrl(getColorImage(product, cartItem.getSelectedColor()));
         dto.setProductName(product.getName());
-        dto.setStock(product.getStock());
+
+        // Sepette seçilen varyantın stok miktarını göster
+        dto.setStock(
+                getVariantStock(
+                        product,
+                        cartItem.getSelectedColor(),
+                        cartItem.getSelectedSize()
+                )
+        );
+
         dto.setQuantity(cartItem.getQuantity());
         dto.setPrice(product.getPrice());
         dto.setSelectedColor(cartItem.getSelectedColor());

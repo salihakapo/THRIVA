@@ -38,6 +38,9 @@ import AttachMoneyRoundedIcon from "@mui/icons-material/AttachMoneyRounded";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 
+// Ürün beden seçenekleri
+const SIZE_OPTIONS = ["XS", "S", "M", "L"];
+
 const toTitleCase = (str = "") =>
   str
     .toLowerCase()
@@ -58,6 +61,8 @@ const AdminProductEdit = () => {
   const [categories, setCategories] = useState([]);
   const [colors, setColors] = useState([]);
   const [activities, setActivities] = useState([]);
+  // Renk ve beden bazlı stok bilgileri
+  const [variantStocks, setVariantStocks] = useState({});
 
   const [formData, setFormData] = useState({
     name: "",
@@ -127,6 +132,15 @@ const AdminProductEdit = () => {
 
             activityIds: (product.activityIds || []).map(String),
           });
+
+          const existingVariantStocks = {};
+
+          (product.variants || []).forEach((variant) => {
+            existingVariantStocks[`${variant.color}-${variant.size}`] =
+              String(variant.stock);
+          });
+
+          setVariantStocks(existingVariantStocks);
         }
       } catch (error) {
         console.error("Form data loading error:", error);
@@ -148,12 +162,36 @@ const AdminProductEdit = () => {
     }));
   };
 
+  // Seçilen renk ve bedenin stok miktarını güncelle
+  const handleVariantStockChange = (color, size, stock) => {
+
+    const key = `${color}-${size}`;
+
+    setVariantStocks((prev) => ({
+      ...prev,
+      [key]: stock,
+    }));
+  };
+
   const imageUrlCount = useMemo(() => {
     return formData.imageUrls
       .split("\n")
       .map((url) => url.trim())
       .filter(Boolean).length;
   }, [formData.imageUrls]);
+
+  const totalVariantStock = formData.colorIds.reduce((total, colorId) => {
+    const color = colors.find(
+      (item) => String(item.id) === String(colorId)
+    );
+
+    const colorName = color?.name || String(colorId);
+
+    return total + SIZE_OPTIONS.reduce((sizeTotal, size) => {
+      const stock = Number(variantStocks[`${colorName}-${size}`] || 0);
+      return sizeTotal + stock;
+    }, 0);
+  }, 0);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -163,7 +201,6 @@ const AdminProductEdit = () => {
     if (
       !formData.name.trim() ||
       formData.price === "" ||
-      formData.stock === "" ||
       !formData.categoryId
     ) {
       showMsg("Please fill in all required fields.", "error");
@@ -188,11 +225,31 @@ const AdminProductEdit = () => {
         "info"
       );
 
+      const variants = formData.colorIds.flatMap((colorId) => {
+        const color = colors.find(
+          (item) => String(item.id) === String(colorId)
+        );
+
+        const colorName = color?.name || String(colorId);
+
+        return SIZE_OPTIONS.map((size) => ({
+          color: colorName,
+          size,
+          stock: Number(variantStocks[`${colorName}-${size}`] ?? 0),
+        }));
+      });
+
+      const totalStock = variants.reduce(
+        (total, variant) => total + variant.stock,
+        0
+      );
+
       const submitData = {
         name: formData.name.trim(),
         description: formData.description.trim(),
         price: parseFloat(formData.price),
-        stock: parseInt(formData.stock, 10),
+        stock: totalStock,
+        variants,
         categoryId: parseInt(formData.categoryId, 10),
         imageUrls,
         colorIds: formData.colorIds.map(Number),
@@ -217,7 +274,7 @@ const AdminProductEdit = () => {
 
       showMsg(
         error.response?.data?.message ||
-          "Failed to save product. Please try again.",
+        "Failed to save product. Please try again.",
         "error"
       );
     } finally {
@@ -368,22 +425,20 @@ const AdminProductEdit = () => {
               {/* STOCK */}
               <Grid item xs={12} sm={6}>
                 <TextField
-                  label="Stock *"
-                  name="stock"
+                  label="Total Stock (Automatic)"
                   type="number"
-                  inputProps={{ min: 0, step: 1 }}
-                  value={formData.stock}
-                  onChange={handleChange}
+                  value={totalVariantStock}
                   fullWidth
-                  required
                   size="small"
                   InputProps={{
+                    readOnly: true,
                     startAdornment: (
                       <InputAdornment position="start">
                         <Inventory2OutlinedIcon fontSize="small" />
                       </InputAdornment>
                     ),
                   }}
+                  helperText="Automatically calculated from color and size stocks"
                 />
               </Grid>
 
@@ -571,6 +626,69 @@ const AdminProductEdit = () => {
                     Select one or more activities
                   </FormHelperText>
                 </FormControl>
+              </Grid>
+
+              {/* VARIANT STOCKS */}
+              <Grid item xs={12}>
+                <Divider sx={{ my: 2 }} />
+
+                <Typography variant="h6" fontWeight={900} mb={1}>
+                  Variant Stock Management
+                </Typography>
+
+                <Typography variant="body2" color="text.secondary" mb={2}>
+                  Enter stock quantities separately for each color and size.
+                </Typography>
+
+                {formData.colorIds.length === 0 ? (
+                  <Typography color="text.secondary">
+                    Please select product colors first.
+                  </Typography>
+                ) : (
+                  formData.colorIds.map((colorId) => {
+                    const color = colors.find(
+                      (item) => String(item.id) === String(colorId)
+                    );
+
+                    return (
+                      <Paper
+                        key={colorId}
+                        variant="outlined"
+                        sx={{ p: 2, mb: 2, borderRadius: 2 }}
+                      >
+                        <Typography fontWeight={800} mb={2}>
+                          {toTitleCase(color?.name || colorId)}
+                        </Typography>
+
+                        <Grid container spacing={2}>
+                          {SIZE_OPTIONS.map((size) => {
+                            const key = `${color?.name || colorId}-${size}`;
+
+                            return (
+                              <Grid item xs={6} sm={3} key={size}>
+                                <TextField
+                                  label={`${size} Stock`}
+                                  type="number"
+                                  size="small"
+                                  fullWidth
+                                  inputProps={{ min: 0, step: 1 }}
+                                  value={variantStocks[key] ?? ""}
+                                  onChange={(event) =>
+                                    handleVariantStockChange(
+                                      color?.name || colorId,
+                                      size,
+                                      event.target.value
+                                    )
+                                  }
+                                />
+                              </Grid>
+                            );
+                          })}
+                        </Grid>
+                      </Paper>
+                    );
+                  })
+                )}
               </Grid>
 
               {/* IMAGE URLS */}

@@ -27,6 +27,8 @@ import com.ranjith.ecommerce.repository.OrderRepo;
 import com.ranjith.ecommerce.repository.PaymentRepo;
 import com.ranjith.ecommerce.repository.ProductRepo;
 import com.ranjith.ecommerce.validation.OrderStatusValidator;
+import com.ranjith.ecommerce.entity.ProductVariant;
+import com.ranjith.ecommerce.repository.ProductVariantRepo;
 
 @Service
 public class PaymentService {
@@ -42,6 +44,52 @@ public class PaymentService {
 
         @Autowired
         private OrderStatusValidator orderStatusValidator;
+
+        @Autowired
+        private ProductVariantRepo productVariantRepo;
+
+        // Ürünün toplam stoğunu varyant stoklarına göre güncelle
+        private void updateProductTotalStock(Product product) {
+
+                var variants = productVariantRepo.findByProductId(product.getId());
+
+                if (!variants.isEmpty()) {
+
+                        int totalStock = variants.stream()
+                                        .mapToInt(ProductVariant::getStock)
+                                        .sum();
+
+                        product.setStock(totalStock);
+                        productRepo.save(product);
+                }
+        }
+
+        // İptal veya tam iadede siparişin varyant stoğunu geri yükle
+        private void restoreOrderItemStock(OrderItem item) {
+
+                Product product = item.getProduct();
+
+                ProductVariant variant = productVariantRepo
+                                .findByProductIdAndColorAndSize(
+                                                product.getId(),
+                                                item.getSelectedColor(),
+                                                item.getSelectedSize())
+                                .orElse(null);
+
+                if (variant != null) {
+
+                        variant.setStock(variant.getStock() + item.getQuantity());
+                        productVariantRepo.save(variant);
+
+                        updateProductTotalStock(product);
+
+                } else {
+
+                        // Eski varyantsız siparişleri koru
+                        product.setStock(product.getStock() + item.getQuantity());
+                        productRepo.save(product);
+                }
+        }
 
         public Page<PaymentResponseDTO> getPayments(
                         User user,
@@ -361,11 +409,9 @@ public class PaymentService {
                         productSubtotal = productSubtotal.add(itemTotal);
                 }
 
-                // İptal edilen siparişin stoğu depoda olduğu için geri yüklenir.
+                // İptal edilen siparişin varyant stoklarını geri yükle.
                 for (OrderItem item : order.getOrderItems()) {
-                        Product product = item.getProduct();
-                        product.setStock(product.getStock() + item.getQuantity());
-                        productRepo.save(product);
+                        restoreOrderItemStock(item);
                 }
 
                 orderStatusValidator.validateStatusTransition(
@@ -411,15 +457,11 @@ public class PaymentService {
                                         "Returned product has not been inspected");
                 }
 
-                // Yalnızca tekrar satılabilir ürünlerin stoğunu geri yükle.
+                // Yalnızca tekrar satılabilir ürünlerin varyant stoklarını geri yükle.
                 if (order.isReturnRestockable()) {
 
                         for (OrderItem item : order.getOrderItems()) {
-
-                                Product product = item.getProduct();
-
-                                product.setStock(product.getStock() + item.getQuantity());
-                                productRepo.save(product);
+                                restoreOrderItemStock(item);
                         }
                 }
 

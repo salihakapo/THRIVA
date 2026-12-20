@@ -21,6 +21,8 @@ import OrderDetails from "./pages/OrderDetails";
 import AdminOrders from "./pages/AdminOrders";
 import AdminProductEdit from "./pages/AdminProductEdit";
 import AdminOrderDetails from "./pages/AdminOrderDetails";
+import AdminReviews from "./pages/AdminReviews";
+import AdminQuestions from "./pages/AdminQuestions";
 
 function App() {
   return (
@@ -44,6 +46,8 @@ function App() {
           <Route path="/orders/:orderId" element={<OrderDetails />} />
 
           <Route path="/admin/orders" element={<AdminOrders />} />
+          <Route path="/admin/reviews" element={<AdminReviews />} />
+          <Route path="/admin/questions" element={<AdminQuestions />} />
           <Route path="/admin/products/create" element={<AdminProductEdit />} />
           <Route path="/admin/products/edit/:productId" element={<AdminProductEdit />} />
           <Route path="/admin/orders/:orderId" element={<AdminOrderDetails />} />

@@ -24,4 +24,5 @@ public class ProductResponseDTO {
     private List<String> colors;
     private List<Long> activityIds;
     private List<String> activities;
+    private List<ProductVariantDTO> variants;
 }

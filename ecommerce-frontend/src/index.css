@@ -423,11 +423,13 @@ button {
   margin: 0 !important;
 }
 
-.store-page .MuiGrid-container > .MuiGrid-item {
+.store-page .MuiGrid-container > .MuiGrid-root {
   width: auto !important;
   max-width: none !important;
-  padding: 0 !important;
   min-width: 0 !important;
+  flex-basis: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
 }
 
 /* RESPONSIVE */
@@ -561,10 +563,6 @@ button {
   gap: 24px 14px !important;
 }
 
-/* Ürün kartlarının bulunduğu sütunlar */
-.store-page .MuiGrid-container > .MuiGrid-item {
-  min-width: 0 !important;
-}
 
 /* Mobil görünüm */
 @media (max-width: 600px) {

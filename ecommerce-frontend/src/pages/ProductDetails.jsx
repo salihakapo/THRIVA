@@ -1,7 +1,12 @@
 
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { productService, cartService, reviewService } from "../api/services";
+import {
+  productService,
+  cartService,
+  reviewService,
+  productQuestionService,
+} from "../api/services";
 
 import {
   Container,
@@ -71,6 +76,19 @@ const ProductDetails = () => {
     }
   };
 
+  const getUsernameFromToken = () => {
+    try {
+      if (!token) return "";
+
+      const payload = JSON.parse(atob(token.split(".")[1]));
+      return payload?.sub || payload?.username || "";
+    } catch (error) {
+      return "";
+    }
+  };
+
+  const currentUsername = getUsernameFromToken();
+
   const isAdmin = getRoleFromToken() === "ROLE_ADMIN";
 
   const [product, setProduct] = useState(null);
@@ -95,6 +113,9 @@ const ProductDetails = () => {
   const [reviewSort, setReviewSort] = useState("newest");
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewRefresh, setReviewRefresh] = useState(0);
+  // CUSTOMER REVIEW PAGINATION
+  const [reviewPage, setReviewPage] = useState(1);
+  const reviewsPerPage = 5;
 
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
@@ -103,13 +124,23 @@ const ProductDetails = () => {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewTitle, setReviewTitle] = useState("");
   const [reviewComment, setReviewComment] = useState("");
+  // EDIT CUSTOMER REVIEW
+  const [editingReviewId, setEditingReviewId] = useState(null);
+  const [deleteReviewId, setDeleteReviewId] = useState(null);
 
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [recentProducts, setRecentProducts] = useState([]);
   const [recommendationTab, setRecommendationTab] = useState("related");
 
-  // PRODUCT IMAGE HELPER
+  // PRODUCT QUESTIONS
+  const [questions, setQuestions] = useState([]);
+  const [questionsLoading, setQuestionsLoading] = useState(false);
+  const [questionText, setQuestionText] = useState("");
+  const [questionSubmitting, setQuestionSubmitting] = useState(false);
+  const [questionMessage, setQuestionMessage] = useState("");
+  const [questionRefresh, setQuestionRefresh] = useState(0);
 
+  // PRODUCT IMAGE HELPER
   const getColorImages = (currentProduct, color) => {
     if (!currentProduct || !color) return [];
 
@@ -307,6 +338,39 @@ const ProductDetails = () => {
   }, [id, isAdmin, token, selectedColor, selectedSize]);
 
 
+  // LOAD PRODUCT QUESTIONS
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadQuestions = async () => {
+      try {
+        setQuestionsLoading(true);
+
+        const res = await productQuestionService.getProductQuestions(id);
+
+        if (!cancelled) {
+          setQuestions(Array.isArray(res.data) ? res.data : []);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setQuestions([]);
+          console.error("Questions could not be loaded:", error);
+        }
+      } finally {
+        if (!cancelled) {
+          setQuestionsLoading(false);
+        }
+      }
+    };
+
+    loadQuestions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, questionRefresh]);
+
+
   // LOAD CUSTOMER REVIEWS
   useEffect(() => {
     let cancelled = false;
@@ -318,6 +382,7 @@ const ProductDetails = () => {
         const res = await reviewService.getProductReviews(id, reviewSort);
 
         if (!cancelled) {
+          setReviewPage(1);
           setReviews(Array.isArray(res.data) ? res.data : []);
         }
       } catch (error) {
@@ -338,6 +403,41 @@ const ProductDetails = () => {
       cancelled = true;
     };
   }, [id, reviewSort, reviewRefresh]);
+
+  // CREATE PRODUCT QUESTION
+  const handleSubmitQuestion = async () => {
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    if (!questionText.trim()) {
+      setQuestionMessage("Please enter your question.");
+      return;
+    }
+
+    try {
+      setQuestionSubmitting(true);
+      setQuestionMessage("");
+
+      await productQuestionService.createQuestion(
+        product.id,
+        questionText.trim()
+      );
+
+      setQuestionText("");
+      setQuestionMessage("Your question has been submitted successfully.");
+
+      setQuestionRefresh((previous) => previous + 1);
+    } catch (error) {
+      setQuestionMessage(
+        error.response?.data?.message ||
+        "Unable to submit your question. Please try again."
+      );
+    } finally {
+      setQuestionSubmitting(false);
+    }
+  };
 
   // CREATE CUSTOMER REVIEW
   const handleSubmitReview = async () => {
@@ -373,6 +473,65 @@ const ProductDetails = () => {
       setReviewMessage(
         error.response?.data?.message ||
         "You must have a delivered purchase to review this product."
+      );
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  // Yorum düzenleme penceresini aç
+  const handleEditReview = (review) => {
+    setEditingReviewId(review.id);
+    setReviewRating(review.rating);
+    setReviewTitle(review.title || "");
+    setReviewComment(review.comment || "");
+    setReviewMessage("");
+    setReviewDialogOpen(true);
+  };
+
+  // Düzenlenen yorumu kaydet
+  const handleUpdateReview = async () => {
+    if (!editingReviewId) return;
+
+    try {
+      setReviewSubmitting(true);
+
+      await reviewService.updateReview(editingReviewId, {
+        rating: reviewRating,
+        title: reviewTitle,
+        comment: reviewComment,
+      });
+
+      setReviewDialogOpen(false);
+      setEditingReviewId(null);
+      setReviewRating(5);
+      setReviewTitle("");
+      setReviewComment("");
+      setReviewRefresh((prev) => prev + 1);
+    } catch (error) {
+      setReviewMessage(
+        error.response?.data?.message ||
+        "Unable to update your review. Please try again."
+      );
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  // Silinmek istenen yorumu belirle
+  const handleDeleteReview = async () => {
+    if (!deleteReviewId) return;
+
+    try {
+      setReviewSubmitting(true);
+
+      await reviewService.deleteReview(deleteReviewId);
+
+      setDeleteReviewId(null);
+      setReviewRefresh((prev) => prev + 1);
+    } catch (error) {
+      setReviewMessage(
+        error.response?.data?.message || "Unable to delete the review."
       );
     } finally {
       setReviewSubmitting(false);
@@ -575,7 +734,62 @@ const ProductDetails = () => {
     );
   }
 
-  const inStock = Number(product.stock || 0) > 0;
+  // SELECTED COLOR + SIZE STOCK
+  const hasVariants =
+    Array.isArray(product.variants) && product.variants.length > 0;
+
+  const getVariantStock = (color, size) => {
+    if (!hasVariants) {
+      return Number(product.stock || 0);
+    }
+
+    const variant = product.variants.find(
+      (item) =>
+        item.color?.toLowerCase() === color?.toLowerCase() &&
+        item.size?.toUpperCase() === size?.toUpperCase()
+    );
+
+    return Number(variant?.stock || 0);
+  };
+
+  const selectedVariantStock = getVariantStock(
+    selectedColor,
+    selectedSize
+  );
+
+  const inStock = selectedSize
+    ? selectedVariantStock > 0
+    : Number(product.stock || 0) > 0;
+
+  // Yorum puanlarını ve yıldız dağılımını hesapla.
+  const totalReviews = reviews.length;
+
+  const averageRating = totalReviews
+    ? reviews.reduce(
+      (sum, review) => sum + Number(review.rating || 0),
+      0
+    ) / totalReviews
+    : 0;
+
+  const ratingDistribution = [5, 4, 3, 2, 1].map((rating) => {
+    const count = reviews.filter(
+      (review) => Number(review.rating) === rating
+    ).length;
+
+    return {
+      rating,
+      count,
+      percentage: totalReviews ? (count / totalReviews) * 100 : 0,
+    };
+  });
+
+  // REVIEW PAGINATION CALCULATION
+  const totalReviewPages = Math.ceil(reviews.length / reviewsPerPage);
+
+  const paginatedReviews = reviews.slice(
+    (reviewPage - 1) * reviewsPerPage,
+    reviewPage * reviewsPerPage
+  );
 
   return (
     <Box className="product-details-page">
@@ -651,6 +865,9 @@ const ProductDetails = () => {
                   title={color}
                   onClick={() => {
                     setSelectedColor(color);
+                    setSelectedSize("");
+                    setQuantity(1);
+                    setMsg({ text: "", type: "" });
 
                     setSearchParams({
                       color: color,
@@ -690,19 +907,30 @@ const ProductDetails = () => {
                 </Box>
 
                 <Box className="product-size-options">
-                  {sizes.map((size) => (
-                    <button
-                      key={size}
-                      className={`product-size-option ${selectedSize === size ? "selected" : ""
-                        }`}
-                      onClick={() => setSelectedSize(size)}
-                    >
-                      {size}
-                    </button>
-                  ))}
+                  {sizes.map((size) => {
+                    const sizeStock = getVariantStock(selectedColor, size);
+                    const sizeOutOfStock = sizeStock <= 0;
+
+                    return (
+                      <button
+                        key={size}
+                        disabled={sizeOutOfStock}
+                        className={`product-size-option ${selectedSize === size ? "selected" : ""
+                          } ${sizeOutOfStock ? "out-of-stock" : ""}`}
+                        onClick={() => {
+                          setSelectedSize(size);
+                          setQuantity(1);
+                        }}
+                        title={sizeOutOfStock ? "Out of Stock" : `${sizeStock} available`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
                 </Box>
               </Box>
             )}
+
 
             {/* QUANTITY + ADD TO CART */}
 
@@ -720,7 +948,7 @@ const ProductDetails = () => {
                       disabled={quantity <= 1}
                       onClick={() =>
                         setQuantity((previous) =>
-                          Math.max(1, previous - 1)
+                          Math.max(1, (Number(previous) || 1) - 1)
                         )
                       }
                     >
@@ -731,14 +959,17 @@ const ProductDetails = () => {
 
                     <button
                       aria-label="Increase quantity"
-                      disabled={quantity >= Number(product.stock || 0)}
+                      disabled={
+                        !selectedSize ||
+                        quantity >= Number(selectedVariantStock)
+                      }
                       onClick={() =>
-                        setQuantity((previous) =>
-                          Math.min(
-                            Number(product.stock || 0),
-                            previous + 1
-                          )
-                        )
+                        setQuantity((previous) => {
+                          const current = Number(previous) || 1;
+                          const available = Number(selectedVariantStock) || 0;
+
+                          return Math.min(available, current + 1);
+                        })
                       }
                     >
                       <AddRoundedIcon fontSize="small" />
@@ -750,6 +981,7 @@ const ProductDetails = () => {
                   <Button
                     className="product-add-button"
                     disabled={
+                      !selectedSize ||
                       !inStock ||
                       addingToCart ||
                       alreadyInCart ||
@@ -785,6 +1017,7 @@ const ProductDetails = () => {
                 </Box>
               </Box>
             )}
+
 
             {isAdmin && (
               <Typography sx={{ mt: 2, fontWeight: 700 }}>
@@ -881,8 +1114,136 @@ const ProductDetails = () => {
         </Box>
 
 
-        {/* CUSTOMER REVIEWS */}
+        {/* PRODUCT QUESTIONS & ANSWERS */}
+        <Box className="product-questions">
+          <Box className="questions-header">
+            <Typography className="product-section-heading">
+              Product Questions & Answers
+            </Typography>
 
+            <Typography className="questions-subtitle">
+              Need more information? We're here to help you make the right choice.
+            </Typography>
+          </Box>
+
+          {!isAdmin && (
+            <Box className="questions-form">
+              <Typography className="questions-form-title">
+                ASK US ANYTHING
+              </Typography>
+
+              <TextField
+                fullWidth
+                multiline
+                rows={3}
+                placeholder="Write your question about this product..."
+                value={questionText}
+                onChange={(e) => setQuestionText(e.target.value)}
+                inputProps={{ maxLength: 1000 }}
+                className="question-input"
+              />
+
+              <Box className="questions-form-footer">
+                <Typography className="question-character-count">
+                  {questionText.length}/1000
+                </Typography>
+
+                <Button
+                  className="question-submit-button"
+                  onClick={handleSubmitQuestion}
+                  disabled={questionSubmitting || !questionText.trim()}
+                >
+                  {questionSubmitting ? "Submitting..." : "SUBMIT QUESTION"}
+                </Button>
+              </Box>
+
+              {questionMessage && (
+                <Typography
+                  className={`question-message ${questionMessage.includes("successfully") ? "success" : "error"
+                    }`}
+                >
+                  {questionMessage}
+                </Typography>
+              )}
+            </Box>
+          )}
+
+          <Box className="questions-list">
+            {questionsLoading ? (
+              <CircularProgress size={25} />
+            ) : questions.length > 0 ? (
+              questions.map((item) => (
+                <Box className="question-card" key={item.id}>
+                  <Box className="question-customer">
+                    <Box className="question-avatar">
+                      {(item.username || "U").charAt(0).toUpperCase()}
+                    </Box>
+
+                    <Box>
+                      <Typography className="question-username">
+                        {item.username || "Customer"}
+                      </Typography>
+
+                      <Typography className="question-date">
+                        {item.createdAt
+                          ? new Date(item.createdAt).toLocaleDateString("tr-TR")
+                          : ""}
+                      </Typography>
+                    </Box>
+                  </Box>
+
+                  <Box className="question-content">
+                    <Typography className="question-label">
+                      QUESTION
+                    </Typography>
+
+                    <Typography className="question-text">
+                      {item.question}
+                    </Typography>
+                  </Box>
+
+                  {item.answer ? (
+                    <Box className="question-answer">
+                      <Typography className="answer-label">
+                        THRIVA CUSTOMER SUPPORT
+                        {item.answeredByUsername
+                          ? ` · ${item.answeredByUsername}`
+                          : ""}
+                      </Typography>
+
+                      <Typography className="answer-text">
+                        {item.answer}
+                      </Typography>
+
+                      <Typography className="answer-date">
+                        {item.answeredAt
+                          ? new Date(item.answeredAt).toLocaleDateString("tr-TR")
+                          : ""}
+                      </Typography>
+                    </Box>
+                  ) : (
+                    <Typography className="question-pending">
+                      Awaiting an answer from our team.
+                    </Typography>
+                  )}
+                </Box>
+              ))
+            ) : (
+              <Box className="questions-empty">
+                <Typography className="questions-empty-title">
+                  No questions yet
+                </Typography>
+
+                <Typography className="questions-empty-description">
+                  Be the first to ask about this product.
+                </Typography>
+              </Box>
+            )}
+          </Box>
+        </Box>
+
+
+        {/* CUSTOMER REVIEWS */}
         <Box className="product-reviews">
           <Box className="reviews-header">
             <Box>
@@ -892,28 +1253,68 @@ const ProductDetails = () => {
 
               <Box className="reviews-rating-summary">
                 <Typography className="reviews-average">
-                  {reviews.length
-                    ? (
-                      reviews.reduce((sum, review) => sum + review.rating, 0) /
-                      reviews.length
-                    ).toFixed(1)
-                    : "0.0"}
+                  {averageRating.toFixed(1)}
                 </Typography>
 
-                <Typography className="reviews-stars">
-                  {"★".repeat(
-                    reviews.length
-                      ? Math.round(
-                        reviews.reduce((sum, review) => sum + review.rating, 0) /
-                        reviews.length
-                      )
-                      : 0
-                  )}
-                </Typography>
+                <Box>
+                  <Typography className="reviews-stars">
+                    {"★".repeat(Math.round(averageRating))}
+                    {"☆".repeat(5 - Math.round(averageRating))}
+                  </Typography>
 
-                <Typography className="reviews-count">
-                  {reviews.length} reviews
-                </Typography>
+                  <Typography className="reviews-count">
+                    {totalReviews} reviews
+                  </Typography>
+                </Box>
+              </Box>
+
+              {/* Yıldız dağılımı */}
+              <Box
+                sx={{
+                  mt: 2,
+                  maxWidth: 360,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 0.8,
+                }}
+              >
+                {ratingDistribution.map((item) => (
+                  <Box
+                    key={item.rating}
+                    sx={{
+                      display: "grid",
+                      gridTemplateColumns: "42px minmax(80px, 1fr) 32px",
+                      alignItems: "center",
+                      gap: 1,
+                    }}
+                  >
+                    <Typography sx={{ fontSize: 12, color: "#81766f" }}>
+                      {item.rating} stars
+                    </Typography>
+
+                    <Box
+                      sx={{
+                        height: 7,
+                        borderRadius: 10,
+                        overflow: "hidden",
+                        backgroundColor: "#eee8e2",
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: `${item.percentage}%`,
+                          height: "100%",
+                          backgroundColor: "#c49a6c",
+                          borderRadius: 10,
+                        }}
+                      />
+                    </Box>
+
+                    <Typography sx={{ fontSize: 12, color: "#81766f" }}>
+                      {item.count}
+                    </Typography>
+                  </Box>
+                ))}
               </Box>
             </Box>
 
@@ -935,40 +1336,68 @@ const ProductDetails = () => {
             {reviewsLoading ? (
               <CircularProgress size={25} />
             ) : reviews.length > 0 ? (
-              reviews.map((review) => (
-                <Box className="review-item" key={review.id}>
-                  <Typography className="review-stars">
-                    {"★".repeat(review.rating)}
-                    {"☆".repeat(5 - review.rating)}
-                  </Typography>
+              paginatedReviews.map((review) => {
+                const isOwner =
+                  !isAdmin &&
+                  currentUsername &&
+                  review.username === currentUsername;
 
-                  <Box className="review-user">
-                    <Box className="review-avatar">
-                      {(review.username || "U").charAt(0).toUpperCase()}
-                    </Box>
+                return (
+                  <Box className="review-item" key={review.id}>
+                    <Typography className="review-stars">
+                      {"★".repeat(review.rating)}
+                      {"☆".repeat(5 - review.rating)}
+                    </Typography>
 
-                    <Box>
-                      <Box className="review-user-name">
-                        {review.username}
+                    <Box className="review-user">
+                      <Box className="review-avatar">
+                        {(review.username || "U").charAt(0).toUpperCase()}
                       </Box>
 
-                      <Typography className="review-date">
-                        {review.createdAt
-                          ? new Date(review.createdAt).toLocaleDateString("tr-TR")
-                          : ""}
-                      </Typography>
+                      <Box>
+                        <Box className="review-user-name">
+                          {review.username}
+                        </Box>
+
+                        <Typography className="review-date">
+                          {review.createdAt
+                            ? new Date(review.createdAt).toLocaleDateString("tr-TR")
+                            : ""}
+                        </Typography>
+                      </Box>
                     </Box>
+
+                    <Typography sx={{ fontWeight: 600, mt: 1 }}>
+                      {review.title}
+                    </Typography>
+
+                    <Typography className="review-comment">
+                      {review.comment}
+                    </Typography>
+
+                    {isOwner && (
+                      <Box sx={{ display: "flex", gap: 1, mt: 2 }}>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => handleEditReview(review)}
+                        >
+                          Edit
+                        </Button>
+
+                        <Button
+                          size="small"
+                          color="error"
+                          variant="outlined"
+                          onClick={() => setDeleteReviewId(review.id)}
+                        >
+                          Delete
+                        </Button>
+                      </Box>
+                    )}
                   </Box>
-
-                  <Typography sx={{ fontWeight: 600, mt: 1 }}>
-                    {review.title}
-                  </Typography>
-
-                  <Typography className="review-comment">
-                    {review.comment}
-                  </Typography>
-                </Box>
-              ))
+                );
+              })
             ) : (
               <Typography sx={{ py: 3, color: "#81766f", fontSize: 13 }}>
                 No reviews yet. Be the first to review this product.
@@ -976,22 +1405,94 @@ const ProductDetails = () => {
             )}
           </Box>
 
-          <Box className="reviews-footer">
-            <Button
-              className="write-review-button"
-              onClick={() => {
-                if (!token) {
-                  navigate("/login");
-                  return;
-                }
-
-                setReviewMessage("");
-                setReviewDialogOpen(true);
+          {/* REVIEW PAGINATION */}
+          {!reviewsLoading && totalReviewPages > 1 && (
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                gap: 1,
+                mt: 3,
+                mb: 2,
+                flexWrap: "wrap",
               }}
             >
-              Write a Review
-            </Button>
-          </Box>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={reviewPage === 1}
+                onClick={() => setReviewPage((prev) => prev - 1)}
+                sx={{
+                  color: "#80604c",
+                  borderColor: "#d8c9bc",
+                }}
+              >
+                Previous
+              </Button>
+
+              {Array.from(
+                { length: totalReviewPages },
+                (_, index) => index + 1
+              ).map((page) => (
+                <Button
+                  key={page}
+                  size="small"
+                  variant={reviewPage === page ? "contained" : "outlined"}
+                  onClick={() => setReviewPage(page)}
+                  sx={{
+                    minWidth: 36,
+                    color: reviewPage === page ? "#fff" : "#80604c",
+                    backgroundColor:
+                      reviewPage === page ? "#80604c" : "transparent",
+                    borderColor: "#d8c9bc",
+                    "&:hover": {
+                      backgroundColor:
+                        reviewPage === page ? "#674b3a" : "#f6f1ed",
+                    },
+                  }}
+                >
+                  {page}
+                </Button>
+              ))}
+
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={reviewPage === totalReviewPages}
+                onClick={() => setReviewPage((prev) => prev + 1)}
+                sx={{
+                  color: "#80604c",
+                  borderColor: "#d8c9bc",
+                }}
+              >
+                Next
+              </Button>
+            </Box>
+          )}
+
+          {!isAdmin && (
+            <Box className="reviews-footer">
+              <Button
+                className="write-review-button"
+                onClick={() => {
+                  if (!token) {
+                    navigate("/login");
+                    return;
+                  }
+
+                  setEditingReviewId(null);
+                  setReviewRating(5);
+                  setReviewTitle("");
+                  setReviewComment("");
+                  setReviewMessage("");
+                  setReviewDialogOpen(true);
+                }}
+              >
+                Write a Review
+              </Button>
+            </Box>
+          )}
         </Box>
 
         {/* WRITE REVIEW DIALOG */}
@@ -1004,7 +1505,9 @@ const ProductDetails = () => {
           maxWidth="sm"
           fullWidth
         >
-          <DialogTitle>Write a Review</DialogTitle>
+          <DialogTitle>
+            {editingReviewId ? "Edit Your Review" : "Write a Review"}
+          </DialogTitle>
 
           <DialogContent>
             <Typography sx={{ mt: 1, mb: 1 }}>
@@ -1055,10 +1558,50 @@ const ProductDetails = () => {
 
             <Button
               variant="contained"
-              onClick={handleSubmitReview}
+              onClick={editingReviewId ? handleUpdateReview : handleSubmitReview}
               disabled={reviewSubmitting}
             >
-              {reviewSubmitting ? "Submitting..." : "Submit Review"}
+              {reviewSubmitting
+                ? "Saving..."
+                : editingReviewId
+                  ? "Save Changes"
+                  : "Submit Review"}
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* DELETE REVIEW CONFIRMATION DIALOG */}
+        <Dialog
+          open={deleteReviewId !== null}
+          onClose={() => {
+            if (!reviewSubmitting) setDeleteReviewId(null);
+          }}
+          maxWidth="xs"
+          fullWidth
+        >
+          <DialogTitle>Delete Review</DialogTitle>
+
+          <DialogContent>
+            <Typography>
+              Are you sure you want to delete this review? This action cannot be undone.
+            </Typography>
+          </DialogContent>
+
+          <DialogActions sx={{ p: 2 }}>
+            <Button
+              onClick={() => setDeleteReviewId(null)}
+              disabled={reviewSubmitting}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              color="error"
+              variant="contained"
+              onClick={handleDeleteReview}
+              disabled={reviewSubmitting}
+            >
+              {reviewSubmitting ? "Deleting..." : "Delete"}
             </Button>
           </DialogActions>
         </Dialog>
@@ -1071,14 +1614,14 @@ const ProductDetails = () => {
               className={recommendationTab === "related" ? "active" : ""}
               onClick={() => setRecommendationTab("related")}
             >
-              Beğenebilecekleriniz
+              You May Also Like
             </button>
 
             <button
               className={recommendationTab === "recent" ? "active" : ""}
               onClick={() => setRecommendationTab("recent")}
             >
-              Son Görüntülenenler
+              Recently Viewed
             </button>
           </Box>
 

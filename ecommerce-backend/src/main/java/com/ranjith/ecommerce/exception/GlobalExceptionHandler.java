@@ -88,11 +88,11 @@ public class GlobalExceptionHandler {
     }
 
     // BAD REQUEST
-
     @ExceptionHandler({
             UserAlreadyExistsException.class,
             PasswordMismatchException.class,
-            CannotCancelOrderException.class
+            CannotCancelOrderException.class,
+            IllegalArgumentException.class
     })
     public ResponseEntity<ApiErrorDTO> handleBadRequest(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)

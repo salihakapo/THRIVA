@@ -1,6 +1,7 @@
 package com.ranjith.ecommerce.repository;
 
 import java.util.List;
+import java.util.Collection;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -13,22 +14,46 @@ import com.ranjith.ecommerce.enums.ReturnRequestStatus;
 @Repository
 public interface ReturnItemRepo extends JpaRepository<ReturnItem, Long> {
 
-    // Bir iade talebine ait ürünleri getirir.
     List<ReturnItem> findByReturnRequest_Id(Long returnRequestId);
 
-    // Bir sipariş kalemi için reddedilmemiş taleplerdeki
-    // toplam iade adetini hesaplar.
+    // Tamamlanmış iadelerde iade edilen toplam adet.
     @Query("""
-                SELECT COALESCE(SUM(ri.requestedQuantity), 0)
-                FROM ReturnItem ri
-                WHERE ri.orderItem.id = :orderItemId
-                AND ri.returnRequest.status <>
-                    com.ranjith.ecommerce.enums.ReturnRequestStatus.REJECTED
+            SELECT COALESCE(SUM(ri.requestedQuantity), 0)
+            FROM ReturnItem ri
+            WHERE ri.orderItem.id = :orderItemId
+            AND ri.returnRequest.status =
+                com.ranjith.ecommerce.enums.ReturnRequestStatus.COMPLETED
+            """)
+    Long getTotalCompletedReturnQuantity(
+            @Param("orderItemId") Long orderItemId);
+
+    // Ürün için devam eden bir iade talebi var mı?
+    @Query("""
+            SELECT COUNT(ri) > 0
+            FROM ReturnItem ri
+            WHERE ri.orderItem.id = :orderItemId
+            AND ri.returnRequest.status IN (
+                com.ranjith.ecommerce.enums.ReturnRequestStatus.REQUESTED,
+                com.ranjith.ecommerce.enums.ReturnRequestStatus.APPROVED,
+                com.ranjith.ecommerce.enums.ReturnRequestStatus.RECEIVED
+            )
+            """)
+    boolean hasActiveReturn(
+            @Param("orderItemId") Long orderItemId);
+
+    // Mevcut sipariş/iade işlemlerinin kullandığı metot.
+    @Query("""
+            SELECT COALESCE(SUM(ri.requestedQuantity), 0)
+            FROM ReturnItem ri
+            WHERE ri.orderItem.id = :orderItemId
+            AND ri.returnRequest.status <>
+                com.ranjith.ecommerce.enums.ReturnRequestStatus.REJECTED
             """)
     Long getTotalRequestedQuantity(
             @Param("orderItemId") Long orderItemId);
 
-    boolean existsByOrderItem_IdAndReturnRequest_Status(
+    // Devam eden iade talebi var mı?
+    boolean existsByOrderItem_IdAndReturnRequest_StatusIn(
             Long orderItemId,
-            ReturnRequestStatus status);
+            Collection<ReturnRequestStatus> statuses);
 }
