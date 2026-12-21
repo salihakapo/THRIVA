@@ -1,16 +1,76 @@
-# React + Vite
+# THRIVA – Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+THRIVA is a modern women's activewear e-commerce platform developed as an individual university project.
 
-Currently, two official plugins are available:
+The frontend provides a responsive shopping experience where customers can browse products, select product variants, manage their shopping carts, place orders, and interact with the platform.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Technologies Used
 
-## React Compiler
+- React 19
+- JavaScript
+- Material UI
+- React Router
+- Axios
+- Vite
+- CSS3
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Main Features
 
-## Expanding the ESLint configuration
+### Customer Features
+- User registration and login
+- Product listing and product details
+- Product search and filtering
+- Color and size selection
+- Variant-based stock availability
+- Quick Add to Bag functionality
+- Shopping cart management
+- Checkout and payment process
+- Order history and order details
+- Order cancellation and refund requests
+- Product reviews and ratings
+- Product questions and answers
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+### Administrative Features
+- Product creation and editing
+- Product variant and stock management
+- Order management
+- Payment and refund management
+- Customer review management
+- Product question management
+
+## Project Structure
+
+- `src/` – React components, pages, services, and application logic
+- `public/` – Static assets and product images
+- `package.json` – Project dependencies and scripts
+- `vite.config.js` – Vite configuration
+
+## Installation and Setup
+
+Make sure Node.js and npm are installed.
+
+1. Navigate to the frontend directory:
+
+   `cd SourceCode/frontend`
+
+2. Install dependencies:
+
+   `npm install`
+
+3. Start the development server:
+
+   `npm run dev`
+
+4. Open the local URL displayed in the terminal.
+
+## Backend Connection
+
+The frontend communicates with the Spring Boot backend through REST API endpoints using Axios.
+
+The backend must be running for database-related operations, authentication, cart management, orders, and administrative functions to work correctly.
+
+## Project
+
+**THRIVA – Women's Activewear E-Commerce Platform**
+
+Developed as an individual university project.
